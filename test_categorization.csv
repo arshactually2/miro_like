@@ -11,6 +11,9 @@ dbTable,database,
 dbField,database,
 dataRecord,database,
 tableName,database,
+emptyType,,
+unknownType,Unknown,
+typoType,constnat,
 calculatedVar,Variable,"userInput; defaultValue"
 derivedVar,Variable,"calculatedVar; dbTable"
 finalVar,Variable,"externalParam; derivedVar; dbField"

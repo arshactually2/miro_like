@@ -141,17 +141,19 @@ function createVariablesAndConnectionsWithCategories(
   // Assign categories based on Type column (Column B) - exact matches only
   variablesWithoutDeps.forEach(varName => {
     const variableType = variableTypes.get(varName) || '';
+    const trimmedType = variableType.trim().toLowerCase();
     
-    // Exact match for the three allowed categories
-    if (variableType === 'input') {
+    // Only assign to categories for exact matches (case-insensitive)
+    if (trimmedType === 'input') {
       categoryAssignments.set(varName, 'inputs');
-    } else if (variableType === 'constant') {
+    } else if (trimmedType === 'constant') {
       categoryAssignments.set(varName, 'constants');
-    } else if (variableType === 'database') {
+    } else if (trimmedType === 'database') {
       categoryAssignments.set(varName, 'database');
     } else {
-      // For any other type, assign to inputs as default
-      categoryAssignments.set(varName, 'inputs');
+      // For any other type (empty, unknown, typos), do NOT assign to categories
+      // These will be handled as tree variables
+      // Don't add to categoryAssignments - it will be handled as tree variable
     }
   });
   
@@ -162,8 +164,24 @@ function createVariablesAndConnectionsWithCategories(
   categoryGroups.set('database', []);
   
   variablesWithoutDeps.forEach(varName => {
-    const category = categoryAssignments.get(varName)!;
-    categoryGroups.get(category)!.push(varName);
+    const category = categoryAssignments.get(varName);
+    if (category) {
+      // Variable was assigned to a category
+      categoryGroups.get(category)!.push(varName);
+    } else {
+      // Variable was not assigned to any category (empty type, unknown type, typos)
+      // Add it to tree variables as a base variable
+      treeVariables.push({
+        id: varName,
+        name: varName,
+        dependencies: [],
+        x: 400, // Default position
+        y: 500, // Below categories
+        level: 1, // Base level
+        type: variableTypes.get(varName) || 'Unknown',
+        category: 'tree'
+      });
+    }
   });
   
   // Calculate the maximum height needed for categories
