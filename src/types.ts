@@ -6,6 +6,7 @@ export interface Variable {
   y: number;
   level: number;
   type?: string;
+  category?: 'inputs' | 'constants' | 'database' | 'tree';
 }
 
 export interface Connection {
@@ -18,4 +19,13 @@ export interface ViewBox {
   x: number;
   y: number;
   scale: number;
+}
+
+export interface Category {
+  name: 'inputs' | 'constants' | 'database';
+  variables: Variable[];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }

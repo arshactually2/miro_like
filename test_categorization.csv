@@ -1,0 +1,16 @@
+Variable,Type,Dependencies
+userInput,Input,
+externalParam,Input,
+configValue,Input,
+systemInput,Input,
+defaultValue,constant,
+fixedValue,constant,
+referenceValue,constant,
+standardValue,constant,
+dbTable,database,
+dbField,database,
+dataRecord,database,
+tableName,database,
+calculatedVar,Variable,"userInput; defaultValue"
+derivedVar,Variable,"calculatedVar; dbTable"
+finalVar,Variable,"externalParam; derivedVar; dbField"

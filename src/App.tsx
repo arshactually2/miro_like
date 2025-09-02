@@ -13,9 +13,21 @@ function App() {
 
   // Sample data from the provided image
   const sampleData = `
-  Arsh    Mom; Dad
-  Jashan  Mom; Dad
-  Guddu   Mom; Dad
+  userInput	
+  externalParam	
+  configValue	
+  systemInput	
+  defaultValue	
+  fixedValue	
+  referenceValue	
+  standardValue	
+  dbTable	
+  dbField	
+  dataRecord	
+  tableName	
+  calculatedVar	userInput; defaultValue
+  derivedVar	calculatedVar; dbTable
+  finalVar	externalParam; derivedVar; dbField
   `;
 
   

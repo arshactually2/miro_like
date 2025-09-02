@@ -20,10 +20,28 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
 }) => {
   const getPath = () => {
     const startX = from.x;
-    const startY = from.y + 30; // Start from bottom of source node
-    const endX = to.x;
-    const endY = to.y - 30; // End at top of target node
+    let startY: number;
+    let endY: number;
     
+    // Handle starting position based on source variable type
+    if (from.category && from.category !== 'tree') {
+      // Category variables are smaller, start from bottom
+      startY = from.y + 20; // Half height of category variable
+    } else {
+      // Tree variables start from bottom
+      startY = from.y + 30;
+    }
+    
+    // Handle ending position based on target variable type
+    if (to.category && to.category !== 'tree') {
+      // Category variables are smaller, end at top
+      endY = to.y - 20; // Half height of category variable
+    } else {
+      // Tree variables end at top
+      endY = to.y - 30;
+    }
+    
+    const endX = to.x;
     const midY = (startY + endY) / 2;
     
     return `M ${startX} ${startY} Q ${startX} ${midY} ${endX} ${endY}`;

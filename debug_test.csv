@@ -1,0 +1,6 @@
+Variable,Type,Dependencies
+testInput,Input,
+testConstant,constant,
+testDatabase,database,
+testVar,Variable,"testInput; testConstant"
+

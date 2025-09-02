@@ -1,0 +1,25 @@
+Variable,Type,Dependencies
+input1,Input,
+input2,Input,
+input3,Input,
+input4,Input,
+input5,Input,
+input6,Input,
+const1,constant,
+const2,constant,
+const3,constant,
+const4,constant,
+const5,constant,
+const6,constant,
+db1,database,
+db2,database,
+db3,database,
+db4,database,
+db5,database,
+db6,database,
+var1,Variable,"input1; const1"
+var2,Variable,"var1; db1"
+var3,Variable,"input2; const2; var2"
+var4,Variable,"var3; db2"
+var5,Variable,"input3; var4"
+var6,Variable,"const3; var5; db3"

@@ -29,17 +29,7 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
     [variables]
   );
 
-  // Memoize connections by variable for faster lookups
-  const connectionsByVariable = useMemo(() => {
-    const map = new Map<string, Connection[]>();
-    connections.forEach(conn => {
-      if (!map.has(conn.from)) map.set(conn.from, []);
-      if (!map.has(conn.to)) map.set(conn.to, []);
-      map.get(conn.from)!.push(conn);
-      map.get(conn.to)!.push(conn);
-    });
-    return map;
-  }, [connections]);
+
 
   // Memoize children map for performance
   const childrenMap = useMemo(() => {
@@ -336,6 +326,138 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
         style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
       >
         <g transform={`translate(${window.innerWidth/2}, ${window.innerHeight/2}) scale(${viewBox.scale}) translate(${-viewBox.x}, ${-viewBox.y})`}>
+          {/* Render category background boxes */}
+          {['inputs', 'constants', 'database'].map((categoryName, index) => {
+            const categoryVars = variables.filter(v => v.category === categoryName);
+            if (categoryVars.length === 0) return null;
+            
+            const x = index * 1000 + 500; // Center of each category section (1000px spacing)
+            const y = 20; // Above the category variables
+            
+            // Calculate the bounds of the category section
+            const categoryBounds = {
+              left: Math.min(...categoryVars.map(v => v.x - 50)),
+              right: Math.max(...categoryVars.map(v => v.x + 50)),
+              top: Math.min(...categoryVars.map(v => v.y - 20)),
+              bottom: Math.max(...categoryVars.map(v => v.y + 20))
+            };
+            
+            const padding = 40;
+            const boxWidth = categoryBounds.right - categoryBounds.left + padding * 2;
+            const boxHeight = categoryBounds.bottom - categoryBounds.top + padding * 2;
+            
+            return (
+              <g key={`background-${categoryName}`}>
+                {/* Background box */}
+                <rect
+                  x={categoryBounds.left - padding}
+                  y={categoryBounds.top - padding}
+                  width={boxWidth}
+                  height={boxHeight}
+                  rx="15"
+                  ry="15"
+                  fill={categoryName === 'inputs' ? '#dbeafe' : categoryName === 'constants' ? '#f3e8ff' : '#cffafe'}
+                  stroke={categoryName === 'inputs' ? '#3b82f6' : categoryName === 'constants' ? '#8b5cf6' : '#06b6d4'}
+                  strokeWidth="2"
+                  strokeDasharray="5,5"
+                  opacity="0.3"
+                  className="transition-all duration-300"
+                />
+                
+                {/* Category header */}
+                <rect
+                  x={x - 150}
+                  y={y - 25}
+                  width="300"
+                  height="50"
+                  rx="25"
+                  ry="25"
+                  fill={categoryName === 'inputs' ? '#1e40af' : categoryName === 'constants' ? '#5b21b6' : '#0e7490'}
+                  stroke={categoryName === 'inputs' ? '#3b82f6' : categoryName === 'constants' ? '#8b5cf6' : '#06b6d4'}
+                  strokeWidth="2"
+                  className="transition-all duration-300"
+                />
+                <text
+                  x={x}
+                  y={y + 5}
+                  textAnchor="middle"
+                  className="fill-white text-lg font-bold pointer-events-none"
+                  style={{ fontSize: '16px', textTransform: 'uppercase' }}
+                >
+                  {categoryName}
+                </text>
+                <text
+                  x={x}
+                  y={y + 20}
+                  textAnchor="middle"
+                  className="fill-white text-xs opacity-80 pointer-events-none"
+                  style={{ fontSize: '10px' }}
+                >
+                  {categoryVars.length} variables
+                </text>
+              </g>
+            );
+          })}
+          
+          {/* Render separator line between categories and tree */}
+          {(() => {
+            const categoryVars = variables.filter(v => v.category && v.category !== 'tree');
+            if (categoryVars.length === 0) return null;
+            
+            const maxCategoryY = Math.max(...categoryVars.map(v => v.y + 20));
+            const separatorY = maxCategoryY + 100; // 100px buffer after categories
+            
+            return (
+              <g key="separator">
+                {/* Separator line */}
+                <line
+                  x1="100"
+                  y1={separatorY}
+                  x2="2800"
+                  y2={separatorY}
+                  stroke="#9ca3af"
+                  strokeWidth="3"
+                  strokeDasharray="10,5"
+                  opacity="0.6"
+                />
+                {/* Separator label */}
+                <rect
+                  x="50"
+                  y={separatorY - 15}
+                  width="120"
+                  height="30"
+                  rx="15"
+                  ry="15"
+                  fill="#6b7280"
+                  stroke="#9ca3af"
+                  strokeWidth="1"
+                />
+                <text
+                  x="110"
+                  y={separatorY + 5}
+                  textAnchor="middle"
+                  className="fill-white text-sm font-medium pointer-events-none"
+                  style={{ fontSize: '12px' }}
+                >
+                  DEPENDENCY TREE
+                </text>
+                {/* Tree section background */}
+                <rect
+                  x="100"
+                  y={separatorY + 20}
+                  width="2700"
+                  height="800"
+                  rx="15"
+                  ry="15"
+                  fill="#f8fafc"
+                  stroke="#e2e8f0"
+                  strokeWidth="2"
+                  opacity="0.3"
+                />
+              </g>
+            );
+          })()}
+          
           {/* Render connection lines */}
           {visibleConnections.map((connection, index) => {
             const fromVar = variableMap.get(connection.from);
