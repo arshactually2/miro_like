@@ -19,6 +19,7 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
   const [clickedVariable, setClickedVariable] = useState<string | null>(null);
   const [showIndirectDependencies, setShowIndirectDependencies] = useState<boolean>(true);
   const [showChildren, setShowChildren] = useState<boolean>(true);
+  const [showConnectionLines, setShowConnectionLines] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const svgRef = useRef<SVGSVGElement>(null);
@@ -291,6 +292,19 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
         <label className="flex items-center cursor-pointer mb-2">
           <input
             type="checkbox"
+            checked={showConnectionLines}
+            onChange={(e) => setShowConnectionLines(e.target.checked)}
+            className="mr-2 w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2"
+          />
+          <span className={`text-sm font-medium ${
+            isDarkMode ? 'text-white' : 'text-gray-800'
+          }`}>
+            Show Connection Lines
+          </span>
+        </label>
+        <label className="flex items-center cursor-pointer mb-2">
+          <input
+            type="checkbox"
             checked={showIndirectDependencies}
             onChange={(e) => setShowIndirectDependencies(e.target.checked)}
             className="mr-2 w-4 h-4 text-green-600 bg-gray-100 border-gray-300 rounded focus:ring-green-500 focus:ring-2"
@@ -478,6 +492,13 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
               (getHighlightedDependencies.indirectChildren.has(connection.from) && getHighlightedDependencies.indirectChildren.has(connection.to))
             );
             
+            // Show lines if toggle is on OR if any variable is hovered/searched/clicked
+            const shouldShowLine = showConnectionLines || 
+              isDirectHighlighted || isIndirectHighlighted || isChildHighlighted || isIndirectChildHighlighted ||
+              hoveredVariable || searchedVariable || clickedVariable;
+            
+            if (!shouldShowLine) return null;
+            
             return (
               <ConnectionLine
                 key={`${connection.from}-${connection.to}-${index}`}
@@ -487,6 +508,7 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
                 isIndirectHighlighted={isIndirectHighlighted}
                 isChildHighlighted={isChildHighlighted}
                 isIndirectChildHighlighted={isIndirectChildHighlighted}
+                showConnectionLines={showConnectionLines}
               />
             );
           })}

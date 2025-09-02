@@ -8,6 +8,7 @@ interface ConnectionLineProps {
   isIndirectHighlighted: boolean;
   isChildHighlighted: boolean;
   isIndirectChildHighlighted: boolean;
+  showConnectionLines: boolean;
 }
 
 export const ConnectionLine: React.FC<ConnectionLineProps> = ({ 
@@ -16,7 +17,8 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
   isDirectHighlighted, 
   isIndirectHighlighted, 
   isChildHighlighted, 
-  isIndirectChildHighlighted 
+  isIndirectChildHighlighted,
+  showConnectionLines
 }) => {
   const getPath = () => {
     const startX = from.x;
@@ -48,6 +50,16 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
   };
 
   const getStrokeColor = () => {
+    // If toggle is off, show gray lines unless highlighted
+    if (!showConnectionLines) {
+      if (isDirectHighlighted) return '#ef4444'; // red-500
+      if (isIndirectHighlighted) return '#22c55e'; // green-500
+      if (isChildHighlighted) return '#eab308'; // yellow-500
+      if (isIndirectChildHighlighted) return '#ec4899'; // pink-500
+      return '#9ca3af'; // gray-400
+    }
+    
+    // If toggle is on, show colored lines based on highlighting
     if (isDirectHighlighted) return '#ef4444'; // red-500
     if (isIndirectHighlighted) return '#22c55e'; // green-500
     if (isChildHighlighted) return '#eab308'; // yellow-500
@@ -64,6 +76,15 @@ export const ConnectionLine: React.FC<ConnectionLineProps> = ({
   };
 
   const getOpacity = () => {
+    // If toggle is off, only show lines when highlighted
+    if (!showConnectionLines) {
+      if (isDirectHighlighted || isIndirectHighlighted || isChildHighlighted || isIndirectChildHighlighted) {
+        return 1;
+      }
+      return 0; // Hide non-highlighted lines when toggle is off
+    }
+    
+    // If toggle is on, show all lines with normal opacity
     if (isDirectHighlighted) return 1;
     if (isIndirectHighlighted) return 0.8;
     if (isChildHighlighted) return 1;

@@ -143,7 +143,7 @@ function createVariablesAndConnectionsWithCategories(
     const variableType = variableTypes.get(varName) || '';
     
     // Exact match for the three allowed categories
-    if (variableType === 'Input') {
+    if (variableType === 'input') {
       categoryAssignments.set(varName, 'inputs');
     } else if (variableType === 'constant') {
       categoryAssignments.set(varName, 'constants');
