@@ -21,6 +21,7 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
   const [showChildren, setShowChildren] = useState<boolean>(true);
   const [showCategories, setShowCategories] = useState<boolean>(true);
   const [showConnectionLines, setShowConnectionLines] = useState<boolean>(true);
+  const [filterCategoriesByParents, setFilterCategoriesByParents] = useState<boolean>(true);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const svgRef = useRef<SVGSVGElement>(null);
@@ -51,6 +52,38 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
     
     return map;
   }, [variables, connections]);
+
+  // Function to find all parent dependencies (including indirect ones) of a variable
+  const findAllParentDependencies = useCallback((variableId: string): Set<string> => {
+    const allParents = new Set<string>();
+    const visited = new Set<string>();
+    
+    const findParents = (varId: string) => {
+      if (visited.has(varId)) return; // Prevent infinite loops
+      visited.add(varId);
+      
+      const variable = variableMap.get(varId);
+      if (!variable) return;
+      
+      // Add all direct dependencies as parents
+      variable.dependencies.forEach(depId => {
+        allParents.add(depId);
+        // Recursively find parents of this dependency
+        findParents(depId);
+      });
+    };
+    
+    findParents(variableId);
+    return allParents;
+  }, [variableMap]);
+
+  // Memoize parent dependencies for the currently selected variable
+  const selectedVariableParents = useMemo(() => {
+    const activeVariable = searchedVariable || clickedVariable;
+    if (!activeVariable) return new Set<string>();
+    
+    return findAllParentDependencies(activeVariable);
+  }, [searchedVariable, clickedVariable, findAllParentDependencies]);
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
@@ -244,11 +277,25 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
       const toVar = variableMap.get(connection.to);
       if (!fromVar || !toVar) return false;
       
-      // Check if both variables are visible (considering category toggle)
+      // Check if both variables are visible (considering category toggle and parent filtering)
       const fromIsCategory = fromVar.category && fromVar.category !== 'tree';
       const toIsCategory = toVar.category && toVar.category !== 'tree';
-      const fromVisible = !fromIsCategory || showCategories;
-      const toVisible = !toIsCategory || showCategories;
+      
+      let fromVisible = !fromIsCategory || showCategories;
+      let toVisible = !toIsCategory || showCategories;
+      
+      // If categories are enabled and a variable is selected, check parent filtering
+      if (showCategories && filterCategoriesByParents) {
+        const activeVariable = searchedVariable || clickedVariable;
+        if (activeVariable) {
+          if (fromIsCategory) {
+            fromVisible = selectedVariableParents.has(fromVar.id);
+          }
+          if (toIsCategory) {
+            toVisible = selectedVariableParents.has(toVar.id);
+          }
+        }
+      }
       
       if (!fromVisible || !toVisible) return false;
       
@@ -258,7 +305,7 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
              (toVar.x >= viewportBounds.left && toVar.x <= viewportBounds.right &&
               toVar.y >= viewportBounds.top && toVar.y <= viewportBounds.bottom);
     });
-  }, [connections, viewBox, variableMap, showCategories]);
+  }, [connections, viewBox, variableMap, showCategories, filterCategoriesByParents, selectedVariableParents, searchedVariable, clickedVariable]);
 
   // Only render visible variables for performance
   const visibleVariables = useMemo(() => {
@@ -278,9 +325,19 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
       const isCategoryVariable = variable.category && variable.category !== 'tree';
       const shouldShowCategory = !isCategoryVariable || showCategories;
       
+      // If categories are enabled and this is a category variable, check if it's a parent of selected variable
+      if (isCategoryVariable && showCategories && filterCategoriesByParents) {
+        const activeVariable = searchedVariable || clickedVariable;
+        if (activeVariable) {
+          // Only show category variables that are parents of the selected variable
+          const isParentOfSelected = selectedVariableParents.has(variable.id);
+          return inViewport && isParentOfSelected;
+        }
+      }
+      
       return inViewport && shouldShowCategory;
     });
-  }, [variables, viewBox, showCategories]);
+  }, [variables, viewBox, showCategories, filterCategoriesByParents, selectedVariableParents, searchedVariable, clickedVariable]);
 
   useEffect(() => {
     const handleGlobalMouseUp = () => setIsDragging(false);
@@ -345,7 +402,7 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
             Show Children
           </span>
         </label>
-        <label className="flex items-center cursor-pointer">
+        <label className="flex items-center cursor-pointer mb-2">
           <input
             type="checkbox"
             checked={showConnectionLines}
@@ -356,6 +413,19 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
             isDarkMode ? 'text-white' : 'text-gray-800'
           }`}>
             Show Connection Lines
+          </span>
+        </label>
+        <label className="flex items-center cursor-pointer">
+          <input
+            type="checkbox"
+            checked={filterCategoriesByParents}
+            onChange={(e) => setFilterCategoriesByParents(e.target.checked)}
+            className="mr-2 w-4 h-4 text-orange-600 bg-gray-100 border-gray-300 rounded focus:ring-orange-500 focus:ring-2"
+          />
+          <span className={`text-sm font-medium ${
+            isDarkMode ? 'text-white' : 'text-gray-800'
+          }`}>
+            Filter Categories by Parents
           </span>
         </label>
       </div>
@@ -372,7 +442,14 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
         <g transform={`translate(${window.innerWidth/2}, ${window.innerHeight/2}) scale(${viewBox.scale}) translate(${-viewBox.x}, ${-viewBox.y})`}>
           {/* Render category background boxes */}
           {showCategories && ['inputs', 'constants', 'database'].map((categoryName, index) => {
-            const categoryVars = variables.filter(v => v.category === categoryName);
+            const activeVariable = searchedVariable || clickedVariable;
+            let categoryVars = variables.filter(v => v.category === categoryName);
+            
+            // If a variable is selected and parent filtering is enabled, only show category variables that are parents
+            if (activeVariable && filterCategoriesByParents) {
+              categoryVars = categoryVars.filter(v => selectedVariableParents.has(v.id));
+            }
+            
             if (categoryVars.length === 0) return null;
             
             const x = index * 1000 + 500; // Center of each category section (1000px spacing)
@@ -445,7 +522,14 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
           
           {/* Render separator line between categories and tree */}
           {showCategories && (() => {
-            const categoryVars = variables.filter(v => v.category && v.category !== 'tree');
+            const activeVariable = searchedVariable || clickedVariable;
+            let categoryVars = variables.filter(v => v.category && v.category !== 'tree');
+            
+            // If a variable is selected and parent filtering is enabled, only show category variables that are parents
+            if (activeVariable && filterCategoriesByParents) {
+              categoryVars = categoryVars.filter(v => selectedVariableParents.has(v.id));
+            }
+            
             if (categoryVars.length === 0) return null;
             
             const maxCategoryY = Math.max(...categoryVars.map(v => v.y + 20));
@@ -574,6 +658,13 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
               (Level {variableMap.get(searchedVariable || clickedVariable || hoveredVariable!)?.level})
             </span>
           </h3>
+          {(searchedVariable || clickedVariable) && showCategories && filterCategoriesByParents && (
+            <div className={`text-xs mb-2 px-2 py-1 rounded ${
+              isDarkMode ? 'bg-orange-900 text-orange-300' : 'bg-orange-100 text-orange-700'
+            }`}>
+              🔍 Showing only parent dependencies in categories
+            </div>
+          )}
           {clickedVariable && (
             <div className="text-xs text-blue-600 mb-2 font-medium">
               📌 Pinned (click again to unpin)
