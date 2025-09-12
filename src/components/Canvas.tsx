@@ -19,7 +19,8 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
   const [clickedVariable, setClickedVariable] = useState<string | null>(null);
   const [showIndirectDependencies, setShowIndirectDependencies] = useState<boolean>(true);
   const [showChildren, setShowChildren] = useState<boolean>(true);
-  const [showConnectionLines, setShowConnectionLines] = useState<boolean>(false);
+  const [showCategories, setShowCategories] = useState<boolean>(true);
+  const [showConnectionLines, setShowConnectionLines] = useState<boolean>(true);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const svgRef = useRef<SVGSVGElement>(null);
@@ -243,12 +244,21 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
       const toVar = variableMap.get(connection.to);
       if (!fromVar || !toVar) return false;
       
+      // Check if both variables are visible (considering category toggle)
+      const fromIsCategory = fromVar.category && fromVar.category !== 'tree';
+      const toIsCategory = toVar.category && toVar.category !== 'tree';
+      const fromVisible = !fromIsCategory || showCategories;
+      const toVisible = !toIsCategory || showCategories;
+      
+      if (!fromVisible || !toVisible) return false;
+      
+      // Check viewport bounds
       return (fromVar.x >= viewportBounds.left && fromVar.x <= viewportBounds.right &&
               fromVar.y >= viewportBounds.top && fromVar.y <= viewportBounds.bottom) ||
              (toVar.x >= viewportBounds.left && toVar.x <= viewportBounds.right &&
               toVar.y >= viewportBounds.top && toVar.y <= viewportBounds.bottom);
     });
-  }, [connections, viewBox, variableMap]);
+  }, [connections, viewBox, variableMap, showCategories]);
 
   // Only render visible variables for performance
   const visibleVariables = useMemo(() => {
@@ -259,11 +269,18 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
       bottom: viewBox.y + (window.innerHeight / 2) / viewBox.scale + 200
     };
 
-    return variables.filter(variable => 
-      variable.x >= viewportBounds.left && variable.x <= viewportBounds.right &&
-      variable.y >= viewportBounds.top && variable.y <= viewportBounds.bottom
-    );
-  }, [variables, viewBox]);
+    return variables.filter(variable => {
+      // Filter by viewport bounds
+      const inViewport = variable.x >= viewportBounds.left && variable.x <= viewportBounds.right &&
+                        variable.y >= viewportBounds.top && variable.y <= viewportBounds.bottom;
+      
+      // Filter by category visibility
+      const isCategoryVariable = variable.category && variable.category !== 'tree';
+      const shouldShowCategory = !isCategoryVariable || showCategories;
+      
+      return inViewport && shouldShowCategory;
+    });
+  }, [variables, viewBox, showCategories]);
 
   useEffect(() => {
     const handleGlobalMouseUp = () => setIsDragging(false);
@@ -284,7 +301,7 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
         />
       </div>
       
-      <div className={`fixed top-20 right-6 z-10 p-3 rounded-lg shadow-lg border ${
+      <div className={`fixed bottom-6 right-20 z-10 p-3 rounded-lg shadow-lg border ${
         isDarkMode 
           ? 'bg-gray-800 border-gray-600' 
           : 'bg-white border-gray-300'
@@ -292,14 +309,14 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
         <label className="flex items-center cursor-pointer mb-2">
           <input
             type="checkbox"
-            checked={showConnectionLines}
-            onChange={(e) => setShowConnectionLines(e.target.checked)}
+            checked={showCategories}
+            onChange={(e) => setShowCategories(e.target.checked)}
             className="mr-2 w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2"
           />
           <span className={`text-sm font-medium ${
             isDarkMode ? 'text-white' : 'text-gray-800'
           }`}>
-            Show Connection Lines
+            Show Categories
           </span>
         </label>
         <label className="flex items-center cursor-pointer mb-2">
@@ -315,7 +332,7 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
             Show Indirect Dependencies
           </span>
         </label>
-        <label className="flex items-center cursor-pointer">
+        <label className="flex items-center cursor-pointer mb-2">
           <input
             type="checkbox"
             checked={showChildren}
@@ -326,6 +343,19 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
             isDarkMode ? 'text-white' : 'text-gray-800'
           }`}>
             Show Children
+          </span>
+        </label>
+        <label className="flex items-center cursor-pointer">
+          <input
+            type="checkbox"
+            checked={showConnectionLines}
+            onChange={(e) => setShowConnectionLines(e.target.checked)}
+            className="mr-2 w-4 h-4 text-purple-600 bg-gray-100 border-gray-300 rounded focus:ring-purple-500 focus:ring-2"
+          />
+          <span className={`text-sm font-medium ${
+            isDarkMode ? 'text-white' : 'text-gray-800'
+          }`}>
+            Show Connection Lines
           </span>
         </label>
       </div>
@@ -341,7 +371,7 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
       >
         <g transform={`translate(${window.innerWidth/2}, ${window.innerHeight/2}) scale(${viewBox.scale}) translate(${-viewBox.x}, ${-viewBox.y})`}>
           {/* Render category background boxes */}
-          {['inputs', 'constants', 'database'].map((categoryName, index) => {
+          {showCategories && ['inputs', 'constants', 'database'].map((categoryName, index) => {
             const categoryVars = variables.filter(v => v.category === categoryName);
             if (categoryVars.length === 0) return null;
             
@@ -414,7 +444,7 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
           })}
           
           {/* Render separator line between categories and tree */}
-          {(() => {
+          {showCategories && (() => {
             const categoryVars = variables.filter(v => v.category && v.category !== 'tree');
             if (categoryVars.length === 0) return null;
             
@@ -491,13 +521,6 @@ export const Canvas: React.FC<CanvasProps> = ({ variables, connections, isDarkMo
               (getHighlightedDependencies.children.has(connection.from) && getHighlightedDependencies.indirectChildren.has(connection.to)) ||
               (getHighlightedDependencies.indirectChildren.has(connection.from) && getHighlightedDependencies.indirectChildren.has(connection.to))
             );
-            
-            // Show lines if toggle is on OR if any variable is hovered/searched/clicked
-            const shouldShowLine = showConnectionLines || 
-              isDirectHighlighted || isIndirectHighlighted || isChildHighlighted || isIndirectChildHighlighted ||
-              hoveredVariable || searchedVariable || clickedVariable;
-            
-            if (!shouldShowLine) return null;
             
             return (
               <ConnectionLine
